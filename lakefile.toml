@@ -1,0 +1,15 @@
+name = "aoc-2026"
+version = "0.1.0"
+defaultTargets = ["aoc-2026"]
+
+[[lean_lib]]
+name = "Aoc2026"
+
+[[lean_exe]]
+name = "aoc-2026"
+root = "Main"
+
+[[lean_exe]]
+name = "day-01"
+root = "Aoc2026.Day01"
+buildType = "release"
