@@ -1,2 +1,2 @@
-⣾ [0/0] Running job computation[2K⣷ [5/8] Running Aoc2026.Day01 (+ 0 more)[2K⣯ [5/8] Running Aoc2026.Day01 (+ 0 more)[2K⣟ [5/8] Running Aoc2026.Day01 (+ 0 more)[2K⡿ [7/8] Running Aoc2026.Day01:c.o (+ 0 more)[2K⢿ [7/8] Running Aoc2026.Day01:c.o (+ 0 more)[2K⣻ [8/8] Running «day-01»:exe (+ 0 more)[2K182499840
+182499840
 138043584
