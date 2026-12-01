@@ -7,8 +7,8 @@ persistence:
   - /code/.lake/
 code: /code
 workdir: /code
-runonce: lake build day-%zeroday%
-cmd: lake exe day-%zeroday% inputs/%zeroday%.txt
+runonce: printenv; /home/lean/.elan/bin/lake build day-%zeroday%
+cmd: printenv; /home/lean/.elan/bin/lake exe day-%zeroday% inputs/%zeroday%.txt
 daypath: Aoc2026/Day%zeroday%.lean
 inputfile: inputs/%zeroday%.txt
 answerfile: answers/%zeroday%.txt
