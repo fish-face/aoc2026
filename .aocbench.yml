@@ -3,12 +3,11 @@ author: Fish-Face
 language: Lean
 dockerfile: .docker/Dockerfile
 persistence:
-  - /home/lean/.elan/
   - /code/.lake/
 code: /code
 workdir: /code
-runonce: printenv; /home/lean/.elan/bin/lake build day-%zeroday%
-cmd: printenv; /home/lean/.elan/bin/lake exe day-%zeroday% inputs/%zeroday%.txt
+runonce: lake build day-%zeroday%
+cmd: lake exe day-%zeroday% inputs/%zeroday%.txt
 daypath: Aoc2026/Day%zeroday%.lean
 inputfile: inputs/%zeroday%.txt
 answerfile: answers/%zeroday%.txt
