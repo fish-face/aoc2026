@@ -7,7 +7,7 @@ persistence:
 code: /code
 workdir: /code
 runonce: lake build day-%zeroday%
-cmd: lake exe day-%zeroday% inputs/%zeroday%.txt
+cmd: .lake/build/bin/day-%zeroday% inputs/%zeroday%.txt
 daypath: Aoc2026/Day%zeroday%.lean
 inputfile: inputs/%zeroday%.txt
 answerfile: answers/%zeroday%.txt
