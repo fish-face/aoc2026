@@ -11,3 +11,17 @@ def parseInputLines {T} (file : String) (parse : String → Option T): IO (List 
   let lines <- readInputLines file
   let parsed := lines.filterMap parse
   return parsed
+
+def splitBytes (bytes : ByteArray) (sep : UInt8) : Array ByteArray := Id.run do
+  let mut chunks := #[]
+  let mut start := 0
+  for i in [0:bytes.size] do
+    if bytes[i]! == sep then
+      chunks := chunks.push (bytes.extract start i)
+      start := i + 1
+  return chunks.push (bytes.extract start bytes.size)
+
+def readInputLinesB (file : String) : IO (Array ByteArray) := do
+  let content <- IO.FS.readBinFile file
+  let lines := splitBytes content '\n'.toUInt8
+  return lines
