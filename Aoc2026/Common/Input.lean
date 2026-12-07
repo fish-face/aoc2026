@@ -2,6 +2,10 @@ def readInput (file : String) : IO String := do
   let content <- IO.FS.readFile file
   return content
 
+def readInputB (file : String) : IO ByteArray := do
+  let content <- IO.FS.readBinFile file
+  return content
+
 def readInputLines (file : String) : IO (List String) := do
   let content <- IO.FS.readFile file
   let lines := content.splitOn "\n"
