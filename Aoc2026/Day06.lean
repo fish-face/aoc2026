@@ -139,21 +139,29 @@ def main (args : List String) : IO Unit := do
   while true do
     let es := g[v]!.filter (fun w =>
       w ∉ map ∧
-      ¬(g[w]!.filter (fun u => u ≠ v ∧ u ∈ map)).isEmpty
+      ¬(g[w]!.filter (fun u =>
+        u ≠ v ∧
+        u ∈ map ∧
+        map[u]!.1 ≠ map[v]!.1 ∧
+        map[u]!.2 ≠ map[v]!.2
+      )).isEmpty
     )
-    -- so elements of es are not in map, and have at least one neighbour other than v in the map
+    -- so elements of es are not in map, *and* have at least one neighbour other than v in the map
+    -- which is *diagonal* from v. The diagonality makes later calculations easier (and is always
+    -- possible, thankfully)
     if es.length = 0 then
       -- IO.println es
       break
     let next := es.head!
-    -- so next is not in the map, and at least one neighbour other than v is in the map
-    -- but also we want the one that is diagonal from v and just trust me it'll be there, OK?
+    -- the same inner filter as above, so we know there is one
     let neighbours := g[next]!.filter (fun w =>
-      w ≠ v ∧ w ∈ map ∧ map[w]!.1 ≠ map[v]!.1 ∧ map[w]!.2 ≠ map[v]!.2
+      w ≠ v ∧
+      w ∈ map ∧
+      map[w]!.1 ≠ map[v]!.1 ∧
+      map[w]!.2 ≠ map[v]!.2
     )
+    -- IO.println s!"v: {v} --> {map[v]!}; next: {next}"
     let neighbour := neighbours.head!
-    -- IO.println s!"v: {v} nb: {neighbour}"
-    -- IO.println s!" --> v: {map[v]!} nb: {map[neighbour]!}"
     let p_v := map[v]!
     let p_n := map[neighbour]!
 
