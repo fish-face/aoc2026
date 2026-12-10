@@ -48,3 +48,8 @@ buildType = "release"
 name = "day-08"
 root = "Aoc2026.Day08"
 buildType = "release"
+
+[[lean_exe]]
+name = "day-09"
+root = "Aoc2026.Day09"
+buildType = "release"
