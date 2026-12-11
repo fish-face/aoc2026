@@ -141,28 +141,27 @@ def apply (b : Button) (stack : Stack) : Stack :=
 partial def findPossible (buttons : Array Button) (maxDepth : Nat) : Nat :=
   let rec doIt
     (buttons : Array Button)
-    (queue : List (Stack × Nat))
+    (stack : Stack)
     (d : Nat)
     (seen : HashMap Stack Nat)
     (possible : HashSet Nat) : (HashMap Stack Nat) × (HashSet Nat) := Id.run do
     let mut seen := seen
     let mut possible := possible
-    for stack in queue do
-      if seen.getD stack 0 >= d then
+    if seen.getD stack 0 >= d then
+      (seen, possible)
+    else
+      seen := seen.insert stack d
+      match d with
+      | 0 => (seen, possible)
+      | n+1 =>
+        for b in buttons do
+          let stack' := apply b stack
+          let val := toNum stack'
+          -- dbg_trace s!"{stack} -> {repr b} -> {stack'} --> {val}"
+          possible := possible.insert val
+          (seen, possible) := doIt buttons stack' n seen possible
+        -- dbg_trace possible.toArray
         (seen, possible)
-      else
-        let seen := seen.insert stack d
-        match d with
-        | 0 => (seen, possible)
-        | n+1 =>
-          for b in buttons do
-            let stack' := apply b stack
-            let val := toNum stack'
-            -- dbg_trace s!"{stack} -> {repr b} -> {stack'} --> {val}"
-            possible := possible.insert val
-            (seen, possible) := doIt buttons stack' n seen possible
-          -- dbg_trace possible.toArray
-          (seen, possible)
   doIt buttons #[0] maxDepth (.emptyWithCapacity 10000) (.emptyWithCapacity 10000)
   |>.2
   |>.toList
