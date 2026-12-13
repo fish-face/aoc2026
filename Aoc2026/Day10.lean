@@ -130,35 +130,33 @@ partial def bfs2 (r : Region) : Nat :=
     match queue.extractMax with
     | (none, _) => 0
     | (some (robots, (score, _estimate)), queue) =>
-      -- dbg_trace {r with robots := r.robots.set! robotId p}
+      -- dbg_trace {r with robots := robots}
+      -- dbg_trace (score, _estimate)
       if {r with robots := robots}.allInShelter then
         -- dbg_trace s!"found at {path}"
         score
+      else if best.getD robots (score + 1) ≤ score then
+        doIt r queue best
       else
-        -- if best[robots]?.all (score < ·) then
-          -- dbg_trace (score, _estimate)
-          let best := best.insert robots score
-          let nextRobots := (DirSet.iter NSEW).map (fun (d : Dir) =>
-            robots.map (fun p => let q := p + d.toDelta
-              -- we rely on the fact that the map is surrounded by walls, so don't need any bounds check
-              -- if a robot hits a will it stays put
-              if r.map[q]! == WALL then p
-              else q
-            )
+        let best := best.insert robots score
+        let nextRobots := (DirSet.iter NSEW).map (fun (d : Dir) =>
+          robots.map (fun p => let q := p + d.toDelta
+            -- we rely on the fact that the map is surrounded by walls, so don't need any bounds check
+            -- if a robot hits a will it stays put
+            if r.map[q]! == WALL then p
+            else q
           )
-          Id.run do
-          let mut queue' := queue
-          for nextr in nextRobots do
-            let nextscore := score + 1
-            let nextest := estimate r nextr
-            if nextscore < best[nextr]?.getD (nextscore + 1) then
-              queue' := queue'.insert (nextr, nextscore, nextest)
-          -- let queue' := queue.enqueueAll (nextRobots.map (fun rs => (rs, score + 1)))
-          -- let queue' := nextRobots.fold (fun q p => q.insert (p, score + 1, estimate r p)) queue
-          doIt r queue' best
-        -- else
-          -- doIt r queue best
-  doIt r (.singleton (r.robots, 0, estimate r r.robots)) (.emptyWithCapacity 100)
+        )
+        Id.run do
+        let mut queue' := queue
+        for nextr in nextRobots do
+          let nextscore := score + 1
+          let nextest := estimate r nextr
+          if nextscore < best[nextr]?.getD (nextscore + 1) then
+            queue' := queue'.insert (nextr, nextscore, nextest)
+
+        doIt r queue' best
+  doIt r (.singleton (r.robots, 0, estimate r r.robots)) (.emptyWithCapacity 100000)
 
 def parseRegion (regionStr : String) : Option Region := do
   let lines := regionStr.splitOn "\n"
