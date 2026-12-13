@@ -48,7 +48,7 @@ def Board.iterFrom (self : Board) (start : Pos) :=
 
 instance : ToString Board where
   toString
-  | self => self.connections.zip self.forbidden
+  | self => self.connections.data.zip self.forbidden.data
       |> Array.map (fun (ra, rb) =>
         ra.zip rb
           |> .map charFromBools
@@ -250,8 +250,8 @@ def main (args : List String) : IO Unit := do
   let h := lines.size
   let w := lines[0]!.size
 
-  let conns : Grid DirSet := lines.map (·.data.map (fun c => connections' (Char.ofUInt8 c)))
-  let mut forbidden : Grid DirSet := .replicate h (.replicate w #v[false, false, false, false])
+  let conns : Grid DirSet := {data := lines.map (·.data.map (fun c => connections' (Char.ofUInt8 c))), w := w, h := h}
+  let mut forbidden : Grid DirSet := {data := .replicate h (.replicate w #v[false, false, false, false]), w := w, h := h}
   let mut obstacles := 0
 
   for x in (0...Int.ofNat w) do
