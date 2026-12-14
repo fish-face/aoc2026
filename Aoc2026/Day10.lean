@@ -55,85 +55,74 @@ def Region.allInShelter (self : Region) : Bool :=
 
 abbrev Q := Queue (Pos × Nat)
 abbrev Best := HashMap Pos Nat
-abbrev G {State} := State → List State
 
-partial def bfsG [BEq State] [Hashable State] (g : State → List State) (start : State) (finished : State → Bool) : Nat :=
-  let rec doIt
-      (g : State → List State)
-      (queue : Queue (State × Nat))
-      (best : HashMap State Nat)
-      : Queue (State × Nat) × HashMap State Nat × Nat :=
-    match queue.dequeue? with
-    | none => (queue, best, 0)
-    | some ((state, score), queue) =>
-      -- dbg_trace {r with robots := r.robots.set! robotId p}
-      if finished state then
-        (queue, best, score)
-      else
-        if best[state]?.all (score < ·) then
-          let best := best.insert state score
-          let neighbours := g state
-          let queue' := queue.enqueueAll (neighbours.map (fun q => (q, score + 1)))
-          doIt g queue' best
-        else
-          doIt g queue best
-  let (_, _, score) := doIt g (.empty |> .enqueue (start, 0)) (.emptyWithCapacity 100)
-  score
-
-partial def bfs (r : Region) (robotId : Nat) : Nat :=
+partial def bfs (r : Region) (robotId : Nat) : Best :=
   let rec doIt
       (r : Region)
       (robotId : Nat)
       (queue : Q)
       (best : Best)
-      : Q × Best × Nat :=
+      : Best :=
     match queue.dequeue? with
-    | none => (queue, best, 0)
+    | none => best
     | some ((p, score), queue) =>
-      -- dbg_trace {r with robots := r.robots.set! robotId p}
-      if r.map[p]! == GOAL then
-        (queue, best, score)
-      else
-        if best[p]?.all (score < ·) then
-          let best := best.insert p score
-          let robotNeighbours := neighboursIn p r.map.w r.map.h
-            |>.filterMap (fun q => if r.map[q]! != WALL then some q else none)
-            |>.toList
-          let queue' := queue.enqueueAll (robotNeighbours.map (fun q => (q, score + 1)))
-          doIt r robotId queue' best
-        else
-          doIt r robotId queue best
-  let (_, _, score) := doIt r robotId (.empty |> .enqueue (r.robots[robotId]!, 0)) (.emptyWithCapacity 100)
-  score
+      if best[p]?.any (· ≤ score) then
+        doIt r robotId queue best
+      else Id.run do
+        let best := best.insert p score
+        let robotNeighbours := neighboursIn p r.map.w r.map.h
+          |>.filterMap (fun q => if r.map[q]! != WALL then some q else none)
+          |>.toList
+        let queue' := queue.enqueueAll (robotNeighbours.map (fun q => (q, score + 1)))
+        return doIt r robotId queue' best
+  doIt r robotId (.empty |> .enqueue (r.goals[robotId]!, 0)) (.emptyWithCapacity 100)
 
-def estimate (r : Region) (robots : Robots) : Nat :=
-  -- We are (ab)using here the fact that the robot and goal order matches up
-  let distances := robots.zip r.goals
-    |>.map (fun (pr, pg) =>
-      let delta := pg - pr
-      (Int.natAbs delta.1) + (Int.natAbs delta.2)
-    )
-  Array.foldl max 0 distances
+variable {α : Type u} [BEq α] [Hashable α]
 
-instance : Ord (Robots × Nat × Nat) where
-  compare := (fun (_, score_a, estimate_a) (_, score_b, estimate_b) => compare (score_b + estimate_b) (score_a + estimate_a))
+structure BucketQueue (α : Type u) [BEq α] [Hashable α] where
+  data : Array (List α)
+  min : Nat
+  max : Nat
+  deriving Repr, Inhabited
 
-abbrev Q2 := BinaryHeap (Robots × Nat × Nat)
-abbrev Best2 := HashMap Robots Nat
+instance : Singleton (α × Nat) (BucketQueue α) where
+  singleton (x : α × Nat) : BucketQueue α :=
+    let (x, n) := x
+    let arr : Array (List α) := .replicate (n+1) []
+    {
+      data := arr.set! n [x]
+      min := n
+      max := n
+    }
 
-partial def bfs2 (r : Region) : Nat :=
+def BucketQueue.insert (self : BucketQueue α) (x : α) (n : Nat) : BucketQueue α :=
+  let data := if self.data.size > n then
+    self.data
+  else
+    self.data ++ Array.replicate (n + 1 - self.data.size) []
+  {
+    data := data.modify n (fun xs => x :: xs)
+    min := Nat.min self.min n
+    max := Nat.max self.max n
+  }
+
+def BucketQueue.pop? (self : BucketQueue α) : Option (α × Nat × BucketQueue α) := do
+  let some n := (self.min...=self.max).iter.find? (fun n =>
+    (self.data[n]?).any (fun xs => !xs.isEmpty)) | none
+
+  let x :: xs := self.data[n]! | none
+  return (x, n, { self with data := self.data.set! n xs, min := n })
+
+partial def bfs2 (r : Region) (distMap : Best) : Nat :=
   let rec doIt
       (r : Region)
-      (queue : Q2)
-      (best : Best2)
+      (queue : BucketQueue (Robots × Nat))
+      (best : HashMap Robots Nat)
       : Nat :=
-    match queue.extractMax with
-    | (none, _) => 0
-    | (some (robots, (score, _estimate)), queue) =>
-      -- dbg_trace {r with robots := robots}
-      -- dbg_trace (score, _estimate)
+    match queue.pop? with
+    | none => 0
+    | some ((robots, score), _, queue) =>
       if {r with robots := robots}.allInShelter then
-        -- dbg_trace s!"found at {path}"
         score
       else if best.getD robots (score + 1) ≤ score then
         doIt r queue best
@@ -151,12 +140,16 @@ partial def bfs2 (r : Region) : Nat :=
         let mut queue' := queue
         for nextr in nextRobots do
           let nextscore := score + 1
-          let nextest := estimate r nextr
+          -- The estimate we use is the maximum of the part1 distances.
+          -- We're very implicitly using the separated structure of the input:
+          -- the distances are to the goal *in that sub-region*.
+          let nextest := nextr.map (fun q => distMap[q]!)
+            |>.foldl max 0
           if nextscore < best[nextr]?.getD (nextscore + 1) then
-            queue' := queue'.insert (nextr, nextscore, nextest)
+            queue' := queue'.insert (nextr, nextscore) (nextscore + nextest)
 
         doIt r queue' best
-  doIt r (.singleton (r.robots, 0, estimate r r.robots)) (.emptyWithCapacity 100000)
+  doIt r {((r.robots, 0), 0)} (.emptyWithCapacity 100000)
 
 def parseRegion (regionStr : String) : Option Region := do
   let lines := regionStr.splitOn "\n"
@@ -180,42 +173,26 @@ def main (args : List String) : IO Unit := do
     |>.splitOn "\n\n"
     |>.filterMap parseRegion
 
-  -- let scores := regions.map (fun r =>
-    -- (0...r.robots.size).toList.map (bfs r ·)
-  -- )
-  let scores := regions.map (fun r =>
-    (0...r.robots.size).toList.map (fun robotId => bfsG
-      (fun (r, robotId, p) =>
-          neighboursIn p r.map.w r.map.h
-            |>.filterMap (fun q => if r.map[q]! != WALL then some q else none)
-            |>.toList
-            |>.map (fun q => (r, robotId, q))
-      )
-      (r, robotId, r.robots[robotId]!)
-      (fun (r, _, p) => r.map[p]! == GOAL)
-    )
+  -- first get the distance maps for each subregion
+  let distMaps := regions.map (fun r =>
+    (0...r.robots.size).toList.map (bfs r ·)
   )
+  -- Use those to compute part1
+  let scores := regions.zip distMaps
+    |>.map (fun (r, regionMaps) =>
+      let ids := (0...r.robots.size).toList
+      let combined := ids.zip regionMaps
+      combined.map (fun (id, best) => best[r.robots[id]!]!)
+    )
   let score := scores
-    |>.map sum
-    |>.prod
+    |> List.map List.sum
+    |> List.prod
   IO.println score
 
-  let scores := regions.map bfs2
-  -- let scores := regions.map (fun r =>
-    -- bfsG
-      -- (fun (r, robots) =>
-        -- (DirSet.iter NSEW).map (fun (d : Dir) =>
-          -- robots.map (fun p => let q := p + d.toDelta
-            -- -- we rely on the fact that the map is surrounded by walls, so don't need any bounds check
-            -- -- if a robot hits a will it stays put
-            -- if r.map[q]! == WALL then p
-            -- else q
-          -- )
-        -- )
-          -- |>.toList
-          -- |>.map fun robots => (r, robots)
-      -- )
-      -- (r, r.robots)
-      -- fun (r, robots) => {r with robots := robots}.allInShelter
-  -- )
+  -- Then use them to help compute part2
+  let scores := regions
+    |>.zip distMaps
+    -- union all the distance maps together; they were calculated on the sub-regions
+    -- which don't overlap, so unioning them makes sense
+    |>.map (fun (r, maps) => bfs2 r (maps.foldl (· ∪ ·) ∅))
   IO.println (prod scores)
