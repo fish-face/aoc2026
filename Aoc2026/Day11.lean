@@ -4,13 +4,13 @@ import Std.Data.HashSet
 
 inductive EInt
 | negInf : EInt
-| finite : Int → EInt
+| finite : Int64 → EInt
 | posInf : EInt
 deriving Ord, Repr
 
 instance : LT EInt := LT.ofOrd EInt
 instance (n : Nat) : OfNat EInt n where
-  ofNat := .finite (Int.ofNat n)
+  ofNat := .finite (Int64.ofNat n)
 
 instance : Neg EInt where
   neg
@@ -18,7 +18,7 @@ instance : Neg EInt where
   | .negInf => .posInf
   | .posInf => .negInf
 
-instance : Coe Int EInt where
+instance : Coe Int64 EInt where
   coe := EInt.finite
 
 instance : Add EInt where
@@ -48,8 +48,8 @@ instance : Min EInt := Min.leftLeaningOfLE EInt
 abbrev Branch := Vector EInt 2
 
 structure Range where
-  lo : Int
-  hi : Int
+  lo : Int64
+  hi : Int64
   deriving Inhabited, Repr
 
 instance : ToString Range where
@@ -60,27 +60,27 @@ abbrev Ranges := Array Range
 
 inductive Cond
 | any : Cond
-| gt : Int → Cond
-| lt : Int → Cond
+| gt : Int64 → Cond
+| lt : Int64 → Cond
 deriving Repr, Inhabited
 
-def Cond.isTrue (cond : Cond) (x : Int) : Bool :=
+def Cond.isTrue (cond : Cond) (x : Int64) : Bool :=
   match cond with
   | .any => true
   | .gt y => x > y
   | .lt y => x < y
 
 inductive Instr
-| add : Int → Cond → Instr
-| sub : Int → Cond → Instr
+| add : Int64 → Cond → Instr
+| sub : Int64 → Cond → Instr
 deriving Repr, Inhabited
 
-def Instr.apply (acc : Int) (instr : Instr) : Int :=
+def Instr.apply (acc : Int64) (instr : Instr) : Int64 :=
   match instr with
   | .add x cond => if cond.isTrue acc then acc + x else acc
   | .sub x cond => if cond.isTrue acc then x - acc else acc
 
-def Instr.invert (y : Int) (instr : Instr) : Vector (Option Int) 2 :=
+def Instr.invert (y : Int64) (instr : Instr) : Vector (Option Int64) 2 :=
   let (inverted, cond) := match instr with
   | .add x cond => (y - x, cond)
   | .sub x cond => (x - y, cond)
@@ -125,7 +125,7 @@ def Instr.branches (self : Instr) : Vector (Option Branch) 2 :=
       some #v[.posInf, x - y - 1],
     ]
 
-def toInt (x : EInt) : Int :=
+def toInt64 (x : EInt) : Int64 :=
   match x with
   | .finite x => x
   | _ => 0
@@ -140,7 +140,7 @@ def restrict (range : Option Range) (branch : Option Branch) : Option Range :=
     if lo > brHi || hi < brLo then
       none
     else
-      some ⟨(toInt (max (lo : EInt) brLo)), (toInt (min (hi : EInt) brHi))⟩
+      some ⟨(toInt64 (max (lo : EInt) brLo)), (toInt64 (min (hi : EInt) brHi))⟩
 
 def Instr.invertR (range : Range) (instr : Instr) : Array (Option Range) :=
   let branches := instr.branches
@@ -190,16 +190,16 @@ def parse (line : String) : Option Instr := do
   let words := line.splitOn.toArray
   let cond := if words.size > 5 then
       if words[7]! = "<" then
-        Cond.lt words[8]!.toInt!
+        Cond.lt words[8]!.toInt!.toInt64
       else
-        Cond.gt words[8]!.toInt!
+        Cond.gt words[8]!.toInt!.toInt64
     else
       Cond.any
 
   if words[3]! = "+" then
-    return .add words[4]!.toInt! cond
+    return .add words[4]!.toInt!.toInt64 cond
   else
-    return .sub words[2]!.toInt! cond
+    return .sub words[2]!.toInt!.toInt64 cond
 
 def main (args : List String) : IO Unit := do
   let program <- parseInputLines args[0]! parse
